@@ -32,7 +32,7 @@
     <!-- Top Navigation Bar -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
         <div class="container">
-            <a class="navbar-brand d-flex align-items-center gap-2" href="{{ route('home') }}">
+            <a class="navbar-brand d-flex align-items-center gap-2" href="{{ auth()->check() ? route('home') : route('login') }}">
                 <i class="bi bi-people-fill"></i>
                 <span>TeamBoard</span>
             </a>
@@ -42,21 +42,53 @@
             </button>
 
             <div class="collapse navbar-collapse" id="mainNavbar">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('home') ? 'active' : '' }}" href="{{ route('home') }}">
-                            <i class="bi bi-house-door me-1"></i> Home
-                        </a>
-                    </li>
-                </ul>
+                @auth
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('home') ? 'active' : '' }}" href="{{ route('home') }}">
+                                <i class="bi bi-house-door me-1"></i> Home
+                            </a>
+                        </li>
+                    </ul>
 
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <span class="nav-link text-white-50 small">
-                            <i class="bi bi-shield-lock me-1"></i> Intranet Portal
-                        </span>
-                    </li>
-                </ul>
+                    <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle text-white d-flex align-items-center gap-2" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-person-circle"></i>
+                                <span>{{ auth()->user()->name }}</span>
+                                <span class="badge {{ auth()->user()->isAdmin() ? 'bg-warning text-dark' : 'bg-light text-primary' }}">
+                                    {{ ucfirst(auth()->user()->role) }}
+                                </span>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                <li>
+                                    <span class="dropdown-item-text small text-muted">
+                                        {{ auth()->user()->email }}
+                                    </span>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <form method="POST" action="{{ route('logout') }}">
+                                        @csrf
+                                        <button type="submit" class="dropdown-item text-danger">
+                                            <i class="bi bi-box-arrow-right me-2"></i> Sign Out
+                                        </button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </li>
+                    </ul>
+                @endauth
+
+                @guest
+                    <ul class="navbar-nav ms-auto">
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('login') ? 'active' : '' }}" href="{{ route('login') }}">
+                                <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+                            </a>
+                        </li>
+                    </ul>
+                @endguest
             </div>
         </div>
     </nav>
