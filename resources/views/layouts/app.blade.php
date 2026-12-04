@@ -49,6 +49,14 @@
                                 <i class="bi bi-house-door me-1"></i> Home
                             </a>
                         </li>
+
+                        @if (auth()->user()->isAdmin())
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}">
+                                    <i class="bi bi-person-lines-fill me-1"></i> Users
+                                </a>
+                            </li>
+                        @endif
                     </ul>
 
                     <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
