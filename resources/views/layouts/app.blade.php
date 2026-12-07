@@ -6,9 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'TeamBoard') — Internal Intranet</title>
 
-    <!-- Bootstrap 5.3 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
     <style>
@@ -29,7 +27,6 @@
     @stack('styles')
 </head>
 <body>
-    <!-- Top Navigation Bar -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
         <div class="container">
             <a class="navbar-brand d-flex align-items-center gap-2" href="{{ auth()->check() ? route('home') : route('login') }}">
@@ -46,15 +43,23 @@
                     <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('home') ? 'active' : '' }}" href="{{ route('home') }}">
-                                <i class="bi bi-house-door me-1"></i> Home
+                                <i class="bi bi-house-door me-1"></i> Dashboard
                             </a>
                         </li>
-
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('employees.*') ? 'active' : '' }}" href="{{ route('employees.index') }}">
+                                <i class="bi bi-person-badge me-1"></i> Directory
+                            </a>
+                        </li>
                         @if (auth()->user()->isAdmin())
-                            <li class="nav-item">
-                                <a class="nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}" href="{{ route('admin.users.index') }}">
-                                    <i class="bi bi-person-lines-fill me-1"></i> Users
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle {{ request()->routeIs('admin.*') ? 'active' : '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="bi bi-sliders me-1"></i> Admin
                                 </a>
+                                <ul class="dropdown-menu shadow-sm">
+                                    <li><a class="dropdown-item" href="{{ route('admin.users.index') }}"><i class="bi bi-people me-2"></i> Users</a></li>
+                                    <li><a class="dropdown-item" href="{{ route('admin.departments.index') }}"><i class="bi bi-building me-2"></i> Departments</a></li>
+                                </ul>
                             </li>
                         @endif
                     </ul>
@@ -69,11 +74,7 @@
                                 </span>
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                                <li>
-                                    <span class="dropdown-item-text small text-muted">
-                                        {{ auth()->user()->email }}
-                                    </span>
-                                </li>
+                                <li><span class="dropdown-item-text small text-muted">{{ auth()->user()->email }}</span></li>
                                 <li><hr class="dropdown-divider"></li>
                                 <li>
                                     <a class="dropdown-item" href="{{ route('profile.edit') }}">
@@ -106,7 +107,6 @@
         </div>
     </nav>
 
-    <!-- Main Page Content -->
     <main class="container py-4">
         @if (session('success'))
             <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -125,7 +125,6 @@
         @yield('content')
     </main>
 
-    <!-- Footer -->
     <footer class="bg-white border-top py-3 mt-auto">
         <div class="container d-flex flex-column flex-sm-row justify-content-between align-items-center text-muted small">
             <span>&copy; {{ date('Y') }} TeamBoard — Internal Employee Platform</span>
@@ -133,7 +132,6 @@
         </div>
     </footer>
 
-    <!-- Bootstrap 5.3 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     @stack('scripts')
 </body>
