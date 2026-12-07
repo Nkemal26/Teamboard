@@ -51,6 +51,16 @@
                                 <i class="bi bi-person-badge me-1"></i> Directory
                             </a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('announcements.*') ? 'active' : '' }}" href="{{ route('announcements.index') }}">
+                                <i class="bi bi-megaphone me-1"></i> Announcements
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('documents.*') ? 'active' : '' }}" href="{{ route('documents.index') }}">
+                                <i class="bi bi-folder2-open me-1"></i> Documents
+                            </a>
+                        </li>
                         @if (auth()->user()->isAdmin())
                             <li class="nav-item dropdown">
                                 <a class="nav-link dropdown-toggle {{ request()->routeIs('admin.*') ? 'active' : '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -64,7 +74,14 @@
                         @endif
                     </ul>
 
-                    <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+                    <form class="d-flex me-lg-3 my-2 my-lg-0" method="GET" action="{{ route('search') }}">
+                        <div class="input-group input-group-sm">
+                            <input type="search" name="q" value="{{ request('q') }}" class="form-control" placeholder="Search TeamBoard...">
+                            <button class="btn btn-light text-primary" type="submit" title="Search"><i class="bi bi-search"></i></button>
+                        </div>
+                    </form>
+
+                    <ul class="navbar-nav align-items-lg-center">
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle text-white d-flex align-items-center gap-2" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="bi bi-person-circle"></i>
