@@ -6,6 +6,7 @@ use App\Models\Announcement;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class SearchController extends Controller
@@ -14,6 +15,7 @@ class SearchController extends Controller
     {
         $q = $request->string('q')->trim()->toString();
         $type = $request->string('type')->toString() ?: 'all';
+        $user = Auth::user();
 
         $employees = collect();
         $announcements = collect();
@@ -34,7 +36,8 @@ class SearchController extends Controller
             }
 
             if (in_array($type, ['all', 'announcements'], true)) {
-                $announcements = Announcement::with(['author', 'category'])
+                $announcements = Announcement::with(['author', 'category', 'department'])
+                    ->visibleTo($user)
                     ->where(function ($query) use ($q) {
                         $query->where('title', 'like', "%{$q}%")
                               ->orWhere('content', 'like', "%{$q}%");
@@ -45,7 +48,8 @@ class SearchController extends Controller
             }
 
             if (in_array($type, ['all', 'documents'], true)) {
-                $documents = Document::with(['uploader', 'category'])
+                $documents = Document::with(['uploader', 'category', 'department'])
+                    ->visibleTo($user)
                     ->where(function ($query) use ($q) {
                         $query->where('title', 'like', "%{$q}%")
                               ->orWhere('description', 'like', "%{$q}%");

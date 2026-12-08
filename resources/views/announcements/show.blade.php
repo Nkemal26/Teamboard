@@ -11,29 +11,28 @@
             </a>
             @if (auth()->user()->isAdmin())
                 <div class="d-flex gap-2">
-                    <a href="{{ route('announcements.edit', $announcement) }}" class="btn btn-primary btn-sm">
-                        <i class="bi bi-pencil me-1"></i> Edit
-                    </a>
+                    <a href="{{ route('announcements.edit', $announcement) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil me-1"></i> Edit</a>
                     <form method="POST" action="{{ route('announcements.destroy', $announcement) }}" onsubmit="return confirm('Delete this announcement?');">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="btn btn-outline-danger btn-sm">
-                            <i class="bi bi-trash me-1"></i> Delete
-                        </button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i> Delete</button>
                     </form>
                 </div>
             @endif
         </div>
 
-        <div class="card border-0 shadow-sm {{ $announcement->is_important ? 'border-top border-4 border-warning' : '' }}">
+        <div class="card {{ $announcement->is_important ? 'border-top border-4 border-warning' : '' }}">
             <div class="card-body p-4">
                 <div class="d-flex flex-wrap gap-2 mb-3">
                     @if ($announcement->is_important)
-                        <span class="badge bg-warning text-dark">
-                            <i class="bi bi-exclamation-circle-fill me-1"></i> Important Notice
-                        </span>
+                        <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-circle-fill me-1"></i> Important Notice</span>
                     @endif
                     <span class="badge bg-primary-subtle text-primary">{{ $announcement->category->name }}</span>
+                    @if ($announcement->isDepartmental())
+                        <span class="badge bg-info-subtle text-dark"><i class="bi bi-building me-1"></i>{{ $announcement->department?->name ?? 'Departmental' }} Only</span>
+                    @else
+                        <span class="badge bg-secondary-subtle text-secondary">General (All Departments)</span>
+                    @endif
                 </div>
 
                 <h1 class="h3 fw-bold mb-2">{{ $announcement->title }}</h1>

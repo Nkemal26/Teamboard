@@ -5,38 +5,36 @@
 @section('content')
 <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
     <div>
-        <h1 class="h4 fw-bold mb-1">
-            <i class="bi bi-folder2-open text-primary me-2"></i>Document Library
-        </h1>
-        <p class="text-muted small mb-0">Securely upload, browse, and download internal files.</p>
+        <h1 class="h4 fw-bold mb-1"><i class="bi bi-folder2-open text-primary me-2"></i>Document Library</h1>
+        <p class="text-muted small mb-0">General documents and files shared with your department.</p>
     </div>
-    <a href="{{ route('documents.create') }}" class="btn btn-primary">
-        <i class="bi bi-cloud-upload me-1"></i> Upload Document
-    </a>
+    <a href="{{ route('documents.create') }}" class="btn btn-primary"><i class="bi bi-cloud-upload me-1"></i> Upload Document</a>
 </div>
 
 <div class="card mb-4">
     <div class="card-body">
         <form method="GET" action="{{ route('documents.index') }}" class="row g-2 align-items-center">
-            <div class="col-md-6">
-                <div class="input-group">
-                    <span class="input-group-text bg-light text-muted"><i class="bi bi-search"></i></span>
-                    <input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="Search documents by title or description...">
-                </div>
+            <div class="col-md-5">
+                <input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="Search documents...">
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
                 <select name="category_id" class="form-select">
                     <option value="">All Categories</option>
                     @foreach ($categories as $category)
-                        <option value="{{ $category->id }}" {{ (string) request('category_id') === (string) $category->id ? 'selected' : '' }}>
-                            {{ $category->name }}
-                        </option>
+                        <option value="{{ $category->id }}" {{ (string) request('category_id') === (string) $category->id ? 'selected' : '' }}>{{ $category->name }}</option>
                     @endforeach
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="visibility" class="form-select">
+                    <option value="">All Scopes</option>
+                    <option value="general" {{ request('visibility') === 'general' ? 'selected' : '' }}>General</option>
+                    <option value="departmental" {{ request('visibility') === 'departmental' ? 'selected' : '' }}>Departmental</option>
                 </select>
             </div>
             <div class="col-md-2 d-flex gap-2">
                 <button type="submit" class="btn btn-primary flex-fill">Filter</button>
-                @if (request()->anyFilled(['search', 'category_id']))
+                @if (request()->anyFilled(['search', 'category_id', 'visibility']))
                     <a href="{{ route('documents.index') }}" class="btn btn-outline-secondary">Reset</a>
                 @endif
             </div>
@@ -51,9 +49,9 @@
                 <tr>
                     <th class="ps-3">Document</th>
                     <th>Category</th>
+                    <th>Visibility</th>
                     <th>Uploader</th>
                     <th>Size</th>
-                    <th>Uploaded</th>
                     <th class="text-end pe-3">Actions</th>
                 </tr>
             </thead>
@@ -75,41 +73,35 @@
                                 <i class="bi {{ $iconClass }} fs-3 mt-1"></i>
                                 <div>
                                     <div class="fw-semibold">{{ $doc->title }}</div>
-                                    @if ($doc->description)
-                                        <div class="text-muted small">{{ \Illuminate\Support\Str::limit($doc->description, 80) }}</div>
-                                    @endif
                                     <div class="text-muted small">{{ $doc->original_name }}</div>
                                 </div>
                             </div>
                         </td>
                         <td><span class="badge bg-primary-subtle text-primary">{{ $doc->category->name }}</span></td>
+                        <td>
+                            @if ($doc->isDepartmental())
+                                <span class="badge bg-info-subtle text-dark">{{ $doc->department?->name ?? 'Departmental' }}</span>
+                            @else
+                                <span class="badge bg-secondary-subtle text-secondary">General</span>
+                            @endif
+                        </td>
                         <td class="small fw-medium">{{ $doc->uploader->name }}</td>
                         <td class="small text-muted">{{ $doc->formattedSize() }}</td>
-                        <td class="small text-muted">{{ $doc->created_at->format('M d, Y') }}</td>
                         <td class="text-end pe-3">
                             <div class="d-inline-flex gap-1">
-                                <a href="{{ route('documents.download', $doc) }}" class="btn btn-sm btn-outline-primary">
-                                    <i class="bi bi-download me-1"></i> Download
-                                </a>
+                                <a href="{{ route('documents.download', $doc) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-download me-1"></i> Download</a>
                                 @if (auth()->user()->isAdmin() || $doc->user_id === auth()->id())
                                     <form method="POST" action="{{ route('documents.destroy', $doc) }}" onsubmit="return confirm('Delete this document permanently?');">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
                                     </form>
                                 @endif
                             </div>
                         </td>
                     </tr>
                 @empty
-                    <tr>
-                        <td colspan="6" class="text-center text-muted py-5">
-                            <i class="bi bi-folder2 fs-1 d-block mb-2 opacity-50"></i>
-                            No documents uploaded yet.
-                        </td>
-                    </tr>
+                    <tr><td colspan="6" class="text-center text-muted py-5">No documents available for your department yet.</td></tr>
                 @endforelse
             </tbody>
         </table>

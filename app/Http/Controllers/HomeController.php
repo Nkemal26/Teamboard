@@ -17,23 +17,52 @@ class HomeController extends Controller
 
         $stats = [
             'employees' => User::where('is_active', true)->count(),
-            'departments' => Department::count(),
-            'announcements' => Announcement::count(),
-            'documents' => Document::count(),
+            'departments' => Department::active()->count(),
+            'announcements' => Announcement::visibleTo($user)->count(),
+            'documents' => Document::visibleTo($user)->count(),
         ];
 
-        $recentAnnouncements = Announcement::with(['author', 'category'])
+        $generalAnnouncements = Announcement::with(['author', 'category'])
+            ->where('visibility', 'general')
             ->orderByDesc('is_important')
             ->orderByDesc('published_at')
             ->orderByDesc('created_at')
             ->take(5)
             ->get();
 
-        $recentDocuments = Document::with(['uploader', 'category'])
+        $departmentalAnnouncements = $user->department_id
+            ? Announcement::with(['author', 'category', 'department'])
+                ->where('visibility', 'departmental')
+                ->where('department_id', $user->department_id)
+                ->orderByDesc('is_important')
+                ->orderByDesc('published_at')
+                ->orderByDesc('created_at')
+                ->take(5)
+                ->get()
+            : collect();
+
+        $generalDocuments = Document::with(['uploader', 'category'])
+            ->where('visibility', 'general')
             ->latest()
             ->take(5)
             ->get();
 
-        return view('home', compact('user', 'stats', 'recentAnnouncements', 'recentDocuments'));
+        $departmentalDocuments = $user->department_id
+            ? Document::with(['uploader', 'category', 'department'])
+                ->where('visibility', 'departmental')
+                ->where('department_id', $user->department_id)
+                ->latest()
+                ->take(5)
+                ->get()
+            : collect();
+
+        return view('home', compact(
+            'user',
+            'stats',
+            'generalAnnouncements',
+            'departmentalAnnouncements',
+            'generalDocuments',
+            'departmentalDocuments'
+        ));
     }
 }

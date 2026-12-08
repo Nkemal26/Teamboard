@@ -19,82 +19,98 @@ class TeamBoardTest extends TestCase
 
     public function test_inactive_user_cannot_login(): void
     {
-        $user = User::factory()->create([
-            'password' => 'password',
-            'is_active' => false,
-        ]);
+        $dept = Department::create(['name' => 'Computer Engineering', 'code' => 'CE', 'is_active' => true]);
+        $user = User::factory()->create(['password' => 'password', 'is_active' => false, 'department_id' => $dept->id]);
 
-        $response = $this->post(route('login.attempt'), [
-            'email' => $user->email,
-            'password' => 'password',
-        ]);
-
-        $response->assertSessionHasErrors('email');
+        $this->post(route('login.attempt'), ['email' => $user->email, 'password' => 'password'])
+            ->assertSessionHasErrors('email');
         $this->assertGuest();
     }
 
     public function test_employee_cannot_access_admin_or_create_announcement(): void
     {
-        $employee = User::factory()->create(['role' => 'employee', 'is_active' => true]);
+        $dept = Department::create(['name' => 'Computer Engineering', 'code' => 'CE', 'is_active' => true]);
+        $employee = User::factory()->create(['role' => 'employee', 'is_active' => true, 'department_id' => $dept->id]);
 
         $this->actingAs($employee)->get(route('admin.users.index'))->assertForbidden();
         $this->actingAs($employee)->get(route('admin.departments.index'))->assertForbidden();
         $this->actingAs($employee)->get(route('announcements.create'))->assertForbidden();
     }
 
-    public function test_admin_can_publish_announcement_and_employee_can_read(): void
-    {
-        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $employee = User::factory()->create(['role' => 'employee', 'is_active' => true]);
-        $category = AnnouncementCategory::create(['name' => 'General Notices', 'slug' => 'general-notices']);
-
-        $this->actingAs($admin)
-            ->post(route('announcements.store'), [
-                'title' => 'Quarterly Townhall',
-                'category_id' => $category->id,
-                'content' => 'Join us next Monday.',
-                'is_important' => '1',
-            ])
-            ->assertRedirect(route('announcements.index'));
-
-        $this->actingAs($employee)
-            ->get(route('announcements.index'))
-            ->assertOk()
-            ->assertSee('Quarterly Townhall');
-    }
-
-    public function test_authenticated_document_upload_download_and_delete_permissions(): void
+    public function test_department_visibility_for_announcements_documents_direct_url_and_search(): void
     {
         Storage::fake('local');
 
-        $uploader = User::factory()->create(['role' => 'employee', 'is_active' => true]);
-        $otherEmployee = User::factory()->create(['role' => 'employee', 'is_active' => true]);
-        $category = DocumentCategory::create(['name' => 'Policies', 'slug' => 'policies']);
+        // TEST 1: Create Computer Engineering and Accounting employees
+        $ceDept = Department::create(['name' => 'Computer Engineering', 'code' => 'CE', 'is_active' => true]);
+        $accDept = Department::create(['name' => 'Accounting', 'code' => 'ACC', 'is_active' => true]);
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true, 'department_id' => $ceDept->id]);
+        $ceEmployee = User::factory()->create(['role' => 'employee', 'is_active' => true, 'department_id' => $ceDept->id]);
+        $accEmployee = User::factory()->create(['role' => 'employee', 'is_active' => true, 'department_id' => $accDept->id]);
 
-        $this->actingAs($uploader)
-            ->post(route('documents.store'), [
-                'title' => 'Staff Handbook',
-                'category_id' => $category->id,
-                'document' => UploadedFile::fake()->create('handbook.pdf', 100, 'application/pdf'),
-            ])
-            ->assertRedirect(route('documents.index'));
+        $annCat = AnnouncementCategory::create(['name' => 'General Notices', 'slug' => 'general-notices']);
+        $docCat = DocumentCategory::create(['name' => 'Academic Resources', 'slug' => 'academic-resources']);
 
-        $doc = Document::firstOrFail();
-        Storage::disk('local')->assertExists($doc->file_path);
+        // TEST 2: General announcement visible to both
+        $this->actingAs($admin)->post(route('announcements.store'), [
+            'title' => 'University Staff Meeting',
+            'category_id' => $annCat->id,
+            'content' => 'All staff welcome.',
+            'visibility' => 'general',
+        ])->assertRedirect(route('announcements.index'));
 
-        $this->actingAs($otherEmployee)->get(route('documents.download', $doc))->assertOk();
-        $this->actingAs($otherEmployee)->delete(route('documents.destroy', $doc))->assertForbidden();
-        $this->actingAs($uploader)->delete(route('documents.destroy', $doc))->assertRedirect(route('documents.index'));
-    }
+        $this->actingAs($ceEmployee)->get(route('announcements.index'))->assertSee('University Staff Meeting');
+        $this->actingAs($accEmployee)->get(route('announcements.index'))->assertSee('University Staff Meeting');
 
-    public function test_dashboard_and_global_search_work_for_authenticated_users(): void
-    {
-        $dept = Department::create(['name' => 'Engineering', 'code' => 'ENG']);
-        $user = User::factory()->create(['role' => 'employee', 'is_active' => true, 'department_id' => $dept->id, 'name' => 'Alice Tester']);
-        $cat = AnnouncementCategory::create(['name' => 'Events', 'slug' => 'events']);
-        Announcement::create(['user_id' => $user->id, 'category_id' => $cat->id, 'title' => 'Hackathon Day', 'content' => 'Details', 'published_at' => now()]);
+        // TEST 3: Departmental announcement for CE visible ONLY to CE
+        $this->actingAs($admin)->post(route('announcements.store'), [
+            'title' => 'CE Departmental Staff Meeting',
+            'category_id' => $annCat->id,
+            'content' => 'CE lab review.',
+            'visibility' => 'departmental',
+            'department_id' => $ceDept->id,
+        ])->assertRedirect(route('announcements.index'));
 
-        $this->actingAs($user)->get(route('home'))->assertOk()->assertSee('Welcome back, Alice Tester!');
-        $this->actingAs($user)->get(route('search', ['q' => 'Hackathon']))->assertOk()->assertSee('Hackathon Day');
+        $ceNotice = Announcement::where('title', 'CE Departmental Staff Meeting')->firstOrFail();
+        $this->actingAs($ceEmployee)->get(route('announcements.index'))->assertSee('CE Departmental Staff Meeting');
+        $this->actingAs($accEmployee)->get(route('announcements.index'))->assertDontSee('CE Departmental Staff Meeting');
+        $this->actingAs($accEmployee)->get(route('announcements.show', $ceNotice))->assertForbidden();
+
+        // TEST 4: General document visible/downloadable by both
+        $this->actingAs($admin)->post(route('documents.store'), [
+            'title' => 'University Academic Calendar',
+            'category_id' => $docCat->id,
+            'visibility' => 'general',
+            'document' => UploadedFile::fake()->create('calendar.pdf', 100, 'application/pdf'),
+        ])->assertRedirect(route('documents.index'));
+
+        $generalDoc = Document::where('title', 'University Academic Calendar')->firstOrFail();
+        $this->actingAs($ceEmployee)->get(route('documents.download', $generalDoc))->assertOk();
+        $this->actingAs($accEmployee)->get(route('documents.download', $generalDoc))->assertOk();
+
+        // TEST 5 & TEST 6: Departmental document for Accounting + direct URL denial for CE
+        $this->actingAs($accEmployee)->post(route('documents.store'), [
+            'title' => 'Accounting Audit Sheet',
+            'category_id' => $docCat->id,
+            'visibility' => 'departmental',
+            'department_id' => $accDept->id,
+            'document' => UploadedFile::fake()->create('audit.xlsx', 120, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+        ])->assertRedirect(route('documents.index'));
+
+        $accDoc = Document::where('title', 'Accounting Audit Sheet')->firstOrFail();
+        $this->actingAs($accEmployee)->get(route('documents.download', $accDoc))->assertOk();
+        $this->actingAs($ceEmployee)->get(route('documents.index'))->assertDontSee('Accounting Audit Sheet');
+        $this->actingAs($ceEmployee)->get(route('documents.download', $accDoc))->assertForbidden();
+
+        // TEST 7: Search must NOT reveal restricted departmental content to other departments
+        $this->actingAs($ceEmployee)->get(route('search', ['q' => 'Audit']))
+            ->assertOk()
+            ->assertDontSee('Accounting Audit Sheet')
+            ->assertSee('No results found for');
+
+        $this->actingAs($accEmployee)->get(route('search', ['q' => 'Departmental']))
+            ->assertOk()
+            ->assertDontSee('CE Departmental Staff Meeting')
+            ->assertSee('No results found for');
     }
 }

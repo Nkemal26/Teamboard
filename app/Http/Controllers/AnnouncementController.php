@@ -4,19 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Models\Announcement;
 use App\Models\AnnouncementCategory;
+use App\Models\Department;
 use App\Models\User;
 use App\Notifications\NewAnnouncementNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AnnouncementController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = Announcement::with(['author', 'category']);
+        $query = Announcement::with(['author', 'category', 'department'])
+            ->visibleTo(Auth::user());
 
         if ($request->filled('search')) {
             $search = $request->string('search')->trim();
@@ -28,6 +32,10 @@ class AnnouncementController extends Controller
 
         if ($request->filled('category_id')) {
             $query->where('category_id', $request->integer('category_id'));
+        }
+
+        if ($request->filled('visibility')) {
+            $query->where('visibility', $request->string('visibility'));
         }
 
         $announcements = $query
@@ -45,8 +53,9 @@ class AnnouncementController extends Controller
     public function create(): View
     {
         $categories = AnnouncementCategory::orderBy('name')->get();
+        $departments = Department::active()->orderBy('name')->get();
 
-        return view('announcements.create', compact('categories'));
+        return view('announcements.create', compact('categories', 'departments'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -55,33 +64,46 @@ class AnnouncementController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'category_id' => ['required', 'exists:announcement_categories,id'],
             'content' => ['required', 'string'],
+            'visibility' => ['required', Rule::in(['general', 'departmental'])],
+            'department_id' => ['nullable', 'required_if:visibility,departmental', Rule::exists('departments', 'id')->where('is_active', true)],
         ]);
+
+        $visibility = $validated['visibility'];
+        $departmentId = $visibility === 'departmental' ? (int) $validated['department_id'] : null;
 
         $announcement = Announcement::create([
             'user_id' => Auth::id(),
             'category_id' => $validated['category_id'],
             'title' => $validated['title'],
             'content' => $validated['content'],
+            'visibility' => $visibility,
+            'department_id' => $departmentId,
             'is_important' => $request->boolean('is_important'),
             'published_at' => now(),
         ]);
 
-        $announcement->load(['author', 'category']);
+        $announcement->load(['author', 'category', 'department']);
 
-        $recipients = User::where('is_active', true)
-            ->where('id', '!=', Auth::id())
-            ->get();
+        $recipientQuery = User::where('is_active', true)->where('id', '!=', Auth::id());
+        if ($visibility === 'departmental') {
+            $recipientQuery->where(function ($q) use ($departmentId) {
+                $q->where('department_id', $departmentId)->orWhere('role', 'admin');
+            });
+        }
+        $recipients = $recipientQuery->get();
 
         if ($recipients->isNotEmpty()) {
             Notification::send($recipients, new NewAnnouncementNotification($announcement));
         }
 
-        return redirect()->route('announcements.index')->with('success', 'Announcement published and employees notified.');
+        return redirect()->route('announcements.index')->with('success', 'Announcement published successfully.');
     }
 
     public function show(Announcement $announcement): View
     {
-        $announcement->load(['author.department', 'category']);
+        Gate::authorize('view', $announcement);
+
+        $announcement->load(['author.department', 'category', 'department']);
 
         return view('announcements.show', compact('announcement'));
     }
@@ -89,8 +111,12 @@ class AnnouncementController extends Controller
     public function edit(Announcement $announcement): View
     {
         $categories = AnnouncementCategory::orderBy('name')->get();
+        $departments = Department::where('is_active', true)
+            ->orWhere('id', $announcement->department_id)
+            ->orderBy('name')
+            ->get();
 
-        return view('announcements.edit', compact('announcement', 'categories'));
+        return view('announcements.edit', compact('announcement', 'categories', 'departments'));
     }
 
     public function update(Request $request, Announcement $announcement): RedirectResponse
@@ -99,12 +125,19 @@ class AnnouncementController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'category_id' => ['required', 'exists:announcement_categories,id'],
             'content' => ['required', 'string'],
+            'visibility' => ['required', Rule::in(['general', 'departmental'])],
+            'department_id' => ['nullable', 'required_if:visibility,departmental', 'exists:departments,id'],
         ]);
+
+        $visibility = $validated['visibility'];
+        $departmentId = $visibility === 'departmental' ? (int) $validated['department_id'] : null;
 
         $announcement->update([
             'category_id' => $validated['category_id'],
             'title' => $validated['title'],
             'content' => $validated['content'],
+            'visibility' => $visibility,
+            'department_id' => $departmentId,
             'is_important' => $request->boolean('is_important'),
         ]);
 
