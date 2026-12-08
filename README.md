@@ -1,58 +1,216 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# TeamBoard
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**Design and Implementation of a Lightweight Internal Announcement, Employee Directory, and Document Sharing System Using Laravel**
 
-## About Laravel
+TeamBoard is a private, role-based internal employee intranet built for the **Intranet Systems Development** university course. It centralises staff profiles, organisational announcements, and protected document sharing behind authenticated access.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Table of Contents
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+1. [Project Objectives](#project-objectives)
+2. [Technology Stack](#technology-stack)
+3. [Core Modules & Features](#core-modules--features)
+4. [Database Schema](#database-schema)
+5. [Project Structure](#project-structure)
+6. [Security Architecture](#security-architecture)
+7. [Local Setup Instructions](#local-setup-instructions)
+8. [Default Test Accounts](#default-test-accounts)
+9. [Running Tests](#running-tests)
+10. [5-Member GitHub Collaboration Workflow](#5-member-github-collaboration-workflow)
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Project Objectives
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- Restrict access strictly to authenticated, active employees (private intranet—no public registration).
+- Provide a centralised, searchable **Employee Directory** with department filtering.
+- Enable administrators to publish, edit, categorise, and highlight **Internal Announcements**.
+- Allow authenticated staff to upload, browse, and securely download **Shared Documents**.
+- Integrate key organisational metrics, recent updates, and cross-module **Global Search** on a unified **Dashboard**.
+- Enforce server-side role-based access control (`Administrator` vs `Employee`).
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+---
 
-## Agentic Development
+## Technology Stack
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+| Layer | Technology |
+| :--- | :--- |
+| **Backend** | PHP 8.3+, Laravel 13 |
+| **Database** | MySQL (via XAMPP / phpMyAdmin) |
+| **Frontend** | HTML5, CSS3, JavaScript, Bootstrap 5.3, Bootstrap Icons |
+| **Package Management** | Composer, Node.js & npm |
+| **Version Control** | Git & GitHub (`https://github.com/Nkemal26/Teamboard`) |
 
-```bash
-composer require laravel/boost --dev
+---
 
-php artisan boost:install
+## Core Modules & Features
+
+### 1. Authentication & User Management
+- Split-panel login page (`/login`) with email/password validation, "Keep me signed in", and password visibility toggle.
+- Active-account enforcement: deactivated users (`is_active = false`) are blocked from signing in.
+- Session ID regeneration on login and full session/CSRF token invalidation on logout.
+- Self-service **My Profile** (`/profile`) for updating name and password (verifies current password).
+- **Admin User Management** (`/admin/users`) to search, filter, create, edit, and activate/deactivate accounts—with safeguards preventing admins from demoting or deactivating themselves.
+
+### 2. Employee Directory & Department Management
+- **Employee Directory** (`/employees`) showing active staff cards with optional profile photos or generated initials, employee ID (`employee_code`), department, job title, email, and office location.
+- Search by name, employee ID, or job title, plus filter by department.
+- Individual **Employee Profile** view (`/employees/{id}`).
+- Admin-only creation, editing, and deactivation of employee profiles (`/employees/create`, `/employees/{id}/edit`).
+- **Department Management** (`/admin/departments`) with employee counts and safe delete checks.
+
+### 3. Internal Announcement System
+- Categorised notice board (`/announcements`) across five categories: *General Notices*, *Academic Announcements*, *Staff Meetings*, *Administrative Notices*, and *Events*.
+- Priority ordering displaying **Important** notices first with highlighted badges and borders.
+- Search by title/content and filter by category.
+- Admin-only creation, editing, and deletion enforced on the server via middleware.
+
+### 4. Document Sharing & Management
+- Centralised **Document Library** (`/documents`) organised into categories (*Policies & Handbooks*, *Academic Resources*, *Forms & Templates*, *Meeting Minutes*, *Reports*).
+- Supports `PDF`, `DOC`, `DOCX`, `XLS`, `XLSX`, `PPT`, and `PPTX` uploads up to 10 MB with colour-coded file-type icons.
+- Private storage under `storage/app/private/documents/` (never exposed via `public/` URLs).
+- Authenticated streaming downloads (`/documents/{id}/download`) and server-enforced delete permissions (Admin or original uploader only).
+
+### 5. Integrated Dashboard & Global Search
+- **Dashboard** (`/`) displaying a personalised welcome banner, 4 live KPI cards (Active Employees, Departments, Announcements, Shared Documents), quick navigation links, the 5 latest announcements, and the 5 most recent documents.
+- **Global Search** (`/search`) accessible from the navigation bar, searching employees, announcements, and documents with section filters.
+
+---
+
+## Database Schema
+
+TeamBoard uses six primary relational MySQL tables managed through Laravel migrations:
+
+- **`departments`**: `id`, `name` (unique), `code` (unique), `description`, `timestamps`
+- **`users`**: `id`, `name`, `email` (unique), `password` (bcrypt), `role` (`admin` / `employee`), `is_active`, `department_id` (FK → `departments.id`, `nullOnDelete`), `employee_code` (unique), `job_title`, `phone`, `office_location`, `avatar_path`, `timestamps`
+- **`announcement_categories`**: `id`, `name` (unique), `slug` (unique), `timestamps`
+- **`announcements`**: `id`, `user_id` (FK → `users.id`, `cascadeOnDelete`), `category_id` (FK → `announcement_categories.id`, `restrictOnDelete`), `title`, `content`, `is_important`, `published_at`, `timestamps`
+- **`document_categories`**: `id`, `name` (unique), `slug` (unique), `timestamps`
+- **`documents`**: `id`, `user_id` (FK → `users.id`, `cascadeOnDelete`), `category_id` (FK → `document_categories.id`, `restrictOnDelete`), `title`, `description`, `file_path`, `original_name`, `mime_type`, `file_size`, `timestamps`
+
+---
+
+## Project Structure
+
+```text
+app/
+├── Http/
+│   ├── Controllers/
+│   │   ├── Admin/
+│   │   │   ├── DepartmentController.php
+│   │   │   └── UserController.php
+│   │   ├── AnnouncementController.php
+│   │   ├── AuthController.php
+│   │   ├── DocumentController.php
+│   │   ├── EmployeeController.php
+│   │   ├── HomeController.php
+│   │   ├── ProfileController.php
+│   │   └── SearchController.php
+│   └── Middleware/
+│       └── EnsureUserIsAdmin.php
+├── Models/
+│   ├── Announcement.php
+│   ├── AnnouncementCategory.php
+│   ├── Department.php
+│   ├── Document.php
+│   ├── DocumentCategory.php
+│   └── User.php
+└── Providers/
+    └── AppServiceProvider.php
+database/
+├── migrations/
+└── seeders/
+    └── DatabaseSeeder.php
+resources/views/
+├── admin/ (departments/, users/)
+├── announcements/
+├── auth/
+├── documents/
+├── employees/
+├── layouts/app.blade.php
+├── profile/
+├── search/
+└── home.blade.php
+routes/web.php
+tests/Feature/
+├── ExampleTest.php
+└── TeamBoardTest.php
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+---
 
-## Contributing
+## Security Architecture
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+- **Private Access:** `auth` middleware wraps all internal routes; unauthenticated visitors are redirected to `/login`.
+- **Server-Side Role Enforcement:** `EnsureUserIsAdmin` middleware (`'admin'` alias in `bootstrap/app.php`) returns `403 Forbidden` when non-admins access administrative or announcement-publishing routes.
+- **Password & Form Security:** Passwords are hashed with bcrypt; all state-changing forms enforce `@csrf` tokens; Blade `{{ ... }}` syntax prevents XSS.
+- **Protected Uploads:** Documents and profile avatars are stored on Laravel's private `'local'` disk (`storage/app/private`) and served only through authenticated controller routes.
+- **Environment Isolation:** `.env` is excluded via `.gitignore`; `.env.example` provides the safe MySQL configuration template.
 
-## Code of Conduct
+---
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Local Setup Instructions
 
-## Security Vulnerabilities
+### 1. Prerequisites
+Ensure **PHP 8.2+** (with `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `curl`, `zip`), **Composer**, **Git**, and **XAMPP** (Apache + MySQL) are installed.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### 2. Create the MySQL Database
+1. Start **Apache** and **MySQL** in the **XAMPP Control Panel**.
+2. Open `http://localhost/phpmyadmin`.
+3. Create a new database named **`teamboard`** with collation `utf8mb4_unicode_ci`.
 
-## License
+### 3. Clone & Install
+```powershell
+git clone https://github.com/Nkemal26/Teamboard.git
+cd Teamboard
+composer install
+Copy-Item .env.example .env
+php artisan key:generate
+```
+*(If your local MySQL `root` user has a password, add it to `DB_PASSWORD=` inside `.env`.)*
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### 4. Migrate, Seed & Run
+```powershell
+php artisan config:clear
+php artisan migrate:fresh --seed
+php artisan serve
+```
+Visit **`http://127.0.0.1:8000`** *(or run `php artisan serve --port=8080` if port `8000` is occupied)*.
+
+---
+
+## Default Test Accounts
+
+All seeded accounts use the password **`password`**:
+
+| Name | Role | Department | Email |
+| :--- | :--- | :--- | :--- |
+| System Administrator | `admin` | Information Technology | `admin@teamboard.local` |
+| Test Employee | `employee` | Academic Affairs | `employee@teamboard.local` |
+| Sarah Johnson | `employee` | Human Resources | `sarah.hr@teamboard.local` |
+| David Chen | `employee` | Finance & Administration | `david.fin@teamboard.local` |
+
+---
+
+## Running Tests
+
+Automated feature tests (`tests/Feature/ExampleTest.php` and `tests/Feature/TeamBoardTest.php`) cover authentication redirects, inactive user blocking, `403` role enforcement, announcement publishing, private document upload/download/delete permissions, dashboard rendering, and global search:
+
+```powershell
+php artisan test
+```
+
+---
+
+## 5-Member GitHub Collaboration Workflow
+
+| Member | Branch | Responsibility |
+| :--- | :--- | :--- |
+| **Member 1 (Lead)** | `main` / `feature/dashboard-search` | Foundation, Layout, Dashboard, Global Search, PR Reviews & Integration |
+| **Member 2** | `feature/auth-users` | Authentication, Role Middleware, Profile & Admin User Management |
+| **Member 3** | `feature/employee-directory` | Departments, Employee Directory, Search/Filters & Private Avatars |
+| **Member 4** | `feature/announcements` | Announcement Categories, Notice Board & Priority Highlighting |
+| **Member 5** | `feature/documents` | Document Categories, File Validation & Private Storage Downloads |
+
+Teammates pull the latest `main`, develop on their own `feature/...` branch, test locally, and submit a **Pull Request** on GitHub before merging into `main`.
