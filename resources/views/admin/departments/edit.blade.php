@@ -9,7 +9,7 @@
             <h1 class="h4 fw-bold mb-0">Edit Department</h1>
             <a href="{{ route('admin.departments.index') }}" class="btn btn-outline-secondary btn-sm">Back</a>
         </div>
-        <div class="card border-0 shadow-sm">
+        <div class="card">
             <div class="card-body p-4">
                 <form method="POST" action="{{ route('admin.departments.update', $department) }}">
                     @csrf
@@ -24,10 +24,14 @@
                         <input type="text" id="code" name="code" value="{{ old('code', $department->code) }}" class="form-control @error('code') is-invalid @enderror" required>
                         @error('code')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
-                    <div class="mb-4">
+                    <div class="mb-3">
                         <label for="description" class="form-label fw-semibold">Description</label>
                         <input type="text" id="description" name="description" value="{{ old('description', $department->description) }}" class="form-control @error('description') is-invalid @enderror">
                         @error('description')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="form-check mb-4">
+                        <input class="form-check-input" type="checkbox" id="is_active" name="is_active" value="1" {{ old('is_active', $department->is_active) ? 'checked' : '' }}>
+                        <label class="form-check-label fw-semibold" for="is_active">Department is active</label>
                     </div>
                     <div class="d-flex justify-content-end gap-2">
                         <a href="{{ route('admin.departments.index') }}" class="btn btn-light">Cancel</a>

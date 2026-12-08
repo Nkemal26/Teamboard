@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Department;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,12 +14,9 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
-    /**
-     * Display a paginated list of user accounts.
-     */
     public function index(Request $request): View
     {
-        $query = User::query();
+        $query = User::with('department');
 
         if ($request->filled('search')) {
             $search = $request->string('search')->trim();
@@ -37,22 +35,20 @@ class UserController extends Controller
         return view('admin.users.index', compact('users'));
     }
 
-    /**
-     * Show the form for creating a new user account.
-     */
     public function create(): View
     {
-        return view('admin.users.create');
+        $departments = Department::active()->orderBy('name')->get();
+
+        return view('admin.users.create', compact('departments'));
     }
 
-    /**
-     * Store a newly created user account in the database.
-     */
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'department_id' => ['required', Rule::exists('departments', 'id')->where('is_active', true)],
+            'job_title' => ['nullable', 'string', 'max:120'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'role' => ['required', Rule::in(['admin', 'employee'])],
         ]);
@@ -60,46 +56,46 @@ class UserController extends Controller
         User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
+            'department_id' => $validated['department_id'],
+            'job_title' => $validated['job_title'] ?? null,
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'],
             'is_active' => $request->boolean('is_active', true),
         ]);
 
-        return redirect()
-            ->route('admin.users.index')
-            ->with('success', 'User account created successfully.');
+        return redirect()->route('admin.users.index')->with('success', 'User account created successfully.');
     }
 
-    /**
-     * Show the form for editing an existing user account.
-     */
     public function edit(User $user): View
     {
-        return view('admin.users.edit', compact('user'));
+        $departments = Department::where('is_active', true)
+            ->orWhere('id', $user->department_id)
+            ->orderBy('name')
+            ->get();
+
+        return view('admin.users.edit', compact('user', 'departments'));
     }
 
-    /**
-     * Update an existing user account.
-     */
     public function update(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'department_id' => ['required', 'exists:departments,id'],
+            'job_title' => ['nullable', 'string', 'max:120'],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'role' => ['required', Rule::in(['admin', 'employee'])],
         ]);
 
         $isActive = $request->boolean('is_active');
-
         if ($user->id === Auth::id() && ($validated['role'] !== 'admin' || ! $isActive)) {
-            return back()
-                ->withInput()
-                ->with('error', 'You cannot demote or deactivate your own administrator account.');
+            return back()->withInput()->with('error', 'You cannot demote or deactivate your own administrator account.');
         }
 
         $user->name = $validated['name'];
         $user->email = $validated['email'];
+        $user->department_id = $validated['department_id'];
+        $user->job_title = $validated['job_title'] ?? null;
         $user->role = $validated['role'];
         $user->is_active = $isActive;
 
@@ -109,14 +105,9 @@ class UserController extends Controller
 
         $user->save();
 
-        return redirect()
-            ->route('admin.users.index')
-            ->with('success', "User {$user->name} updated successfully.");
+        return redirect()->route('admin.users.index')->with('success', "User {$user->name} updated successfully.");
     }
 
-    /**
-     * Toggle a user's active/inactive status.
-     */
     public function toggleStatus(User $user): RedirectResponse
     {
         if ($user->id === Auth::id()) {

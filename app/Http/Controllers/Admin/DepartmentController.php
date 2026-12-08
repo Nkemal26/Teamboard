@@ -18,6 +18,13 @@ class DepartmentController extends Controller
         return view('admin.departments.index', compact('departments'));
     }
 
+    public function show(Department $department): View
+    {
+        $employees = $department->users()->orderBy('name')->paginate(12);
+
+        return view('admin.departments.show', compact('department', 'employees'));
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -26,8 +33,12 @@ class DepartmentController extends Controller
             'description' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $validated['code'] = strtoupper($validated['code']);
-        Department::create($validated);
+        Department::create([
+            'name' => $validated['name'],
+            'code' => strtoupper($validated['code']),
+            'description' => $validated['description'] ?? null,
+            'is_active' => $request->boolean('is_active', true),
+        ]);
 
         return redirect()->route('admin.departments.index')->with('success', 'Department created successfully.');
     }
@@ -45,16 +56,30 @@ class DepartmentController extends Controller
             'description' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $validated['code'] = strtoupper($validated['code']);
-        $department->update($validated);
+        $department->update([
+            'name' => $validated['name'],
+            'code' => strtoupper($validated['code']),
+            'description' => $validated['description'] ?? null,
+            'is_active' => $request->boolean('is_active'),
+        ]);
 
         return redirect()->route('admin.departments.index')->with('success', 'Department updated successfully.');
+    }
+
+    public function toggleStatus(Department $department): RedirectResponse
+    {
+        $department->is_active = ! $department->is_active;
+        $department->save();
+
+        $status = $department->is_active ? 'activated' : 'deactivated';
+
+        return back()->with('success', "Department {$department->name} has been {$status}.");
     }
 
     public function destroy(Department $department): RedirectResponse
     {
         if ($department->users()->exists()) {
-            return back()->with('error', 'Cannot delete a department that still has assigned employees.');
+            return back()->with('error', 'Cannot delete a department that still has assigned employees. Deactivate it instead.');
         }
 
         $department->delete();

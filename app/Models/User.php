@@ -66,6 +66,17 @@ class User extends Authenticatable
         return (bool) $this->is_active;
     }
 
+    public function canViewContent(string $visibility, ?int $departmentId): bool
+    {
+        if ($this->isAdmin() || $visibility === 'general') {
+            return true;
+        }
+
+        return $visibility === 'departmental'
+            && $this->department_id !== null
+            && $this->department_id === $departmentId;
+    }
+
     public function initials(): string
     {
         $parts = preg_split('/\s+/', trim($this->name)) ?: [];

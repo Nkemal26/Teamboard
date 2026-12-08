@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Announcement;
 use App\Models\AnnouncementCategory;
+use App\Models\User;
+use App\Notifications\NewAnnouncementNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\View\View;
 
 class AnnouncementController extends Controller
@@ -54,7 +57,7 @@ class AnnouncementController extends Controller
             'content' => ['required', 'string'],
         ]);
 
-        Announcement::create([
+        $announcement = Announcement::create([
             'user_id' => Auth::id(),
             'category_id' => $validated['category_id'],
             'title' => $validated['title'],
@@ -63,7 +66,17 @@ class AnnouncementController extends Controller
             'published_at' => now(),
         ]);
 
-        return redirect()->route('announcements.index')->with('success', 'Announcement published successfully.');
+        $announcement->load(['author', 'category']);
+
+        $recipients = User::where('is_active', true)
+            ->where('id', '!=', Auth::id())
+            ->get();
+
+        if ($recipients->isNotEmpty()) {
+            Notification::send($recipients, new NewAnnouncementNotification($announcement));
+        }
+
+        return redirect()->route('announcements.index')->with('success', 'Announcement published and employees notified.');
     }
 
     public function show(Announcement $announcement): View

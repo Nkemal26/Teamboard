@@ -37,14 +37,14 @@ class EmployeeController extends Controller
         }
 
         $employees = $query->orderBy('name')->paginate(12)->withQueryString();
-        $departments = Department::orderBy('name')->get();
+        $departments = Department::active()->orderBy('name')->get();
 
         return view('employees.index', compact('employees', 'departments'));
     }
 
     public function create(): View
     {
-        $departments = Department::orderBy('name')->get();
+        $departments = Department::active()->orderBy('name')->get();
 
         return view('employees.create', compact('departments'));
     }
@@ -57,7 +57,7 @@ class EmployeeController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'role' => ['required', Rule::in(['admin', 'employee'])],
             'employee_code' => ['nullable', 'string', 'max:30', 'unique:users,employee_code'],
-            'department_id' => ['nullable', 'exists:departments,id'],
+            'department_id' => ['required', Rule::exists('departments', 'id')->where('is_active', true)],
             'job_title' => ['nullable', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
             'office_location' => ['nullable', 'string', 'max:120'],
@@ -75,7 +75,7 @@ class EmployeeController extends Controller
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'],
             'is_active' => $request->boolean('is_active', true),
-            'department_id' => $validated['department_id'] ?? null,
+            'department_id' => $validated['department_id'],
             'employee_code' => $validated['employee_code'] ?? null,
             'job_title' => $validated['job_title'] ?? null,
             'phone' => $validated['phone'] ?? null,
@@ -99,7 +99,10 @@ class EmployeeController extends Controller
 
     public function edit(User $employee): View
     {
-        $departments = Department::orderBy('name')->get();
+        $departments = Department::where('is_active', true)
+            ->orWhere('id', $employee->department_id)
+            ->orderBy('name')
+            ->get();
 
         return view('employees.edit', compact('employee', 'departments'));
     }
@@ -111,7 +114,7 @@ class EmployeeController extends Controller
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($employee->id)],
             'role' => ['required', Rule::in(['admin', 'employee'])],
             'employee_code' => ['nullable', 'string', 'max:30', Rule::unique('users', 'employee_code')->ignore($employee->id)],
-            'department_id' => ['nullable', 'exists:departments,id'],
+            'department_id' => ['required', 'exists:departments,id'],
             'job_title' => ['nullable', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
             'office_location' => ['nullable', 'string', 'max:120'],
@@ -135,7 +138,7 @@ class EmployeeController extends Controller
             'email' => $validated['email'],
             'role' => $validated['role'],
             'is_active' => $isActive,
-            'department_id' => $validated['department_id'] ?? null,
+            'department_id' => $validated['department_id'],
             'employee_code' => $validated['employee_code'] ?? null,
             'job_title' => $validated['job_title'] ?? null,
             'phone' => $validated['phone'] ?? null,

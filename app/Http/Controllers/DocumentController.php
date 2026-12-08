@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Document;
 use App\Models\DocumentCategory;
+use App\Models\User;
+use App\Notifications\NewDocumentNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -54,7 +57,7 @@ class DocumentController extends Controller
         $file = $request->file('document');
         $path = $file->store('documents', 'local');
 
-        Document::create([
+        $document = Document::create([
             'user_id' => Auth::id(),
             'category_id' => $validated['category_id'],
             'title' => $validated['title'],
@@ -65,7 +68,17 @@ class DocumentController extends Controller
             'file_size' => $file->getSize(),
         ]);
 
-        return redirect()->route('documents.index')->with('success', 'Document uploaded securely.');
+        $document->load(['uploader', 'category']);
+
+        $recipients = User::where('is_active', true)
+            ->where('id', '!=', Auth::id())
+            ->get();
+
+        if ($recipients->isNotEmpty()) {
+            Notification::send($recipients, new NewDocumentNotification($document));
+        }
+
+        return redirect()->route('documents.index')->with('success', 'Document uploaded securely and team notified.');
     }
 
     public function download(Document $document): StreamedResponse

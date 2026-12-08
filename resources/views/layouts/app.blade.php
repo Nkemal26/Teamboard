@@ -176,6 +176,11 @@
 
             <div class="collapse navbar-collapse" id="mainNavbar">
                 @auth
+                    @php
+                        $unreadCount = auth()->user()->unreadNotifications()->count();
+                        $latestNotifications = auth()->user()->notifications()->latest()->take(5)->get();
+                    @endphp
+
                     <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-1">
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('home') ? 'active' : '' }}" href="{{ route('home') }}">
@@ -217,7 +222,50 @@
                         </div>
                     </form>
 
-                    <ul class="navbar-nav align-items-lg-center">
+                    <ul class="navbar-nav align-items-lg-center gap-1">
+                        <!-- Notifications Bell -->
+                        <li class="nav-item dropdown me-1">
+                            <a class="nav-link position-relative {{ request()->routeIs('notifications.*') ? 'active' : '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications">
+                                <i class="bi bi-bell-fill"></i>
+                                @if ($unreadCount > 0)
+                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">
+                                        {{ $unreadCount > 99 ? '99+' : $unreadCount }}
+                                    </span>
+                                @endif
+                            </a>
+                            <div class="dropdown-menu dropdown-menu-end border-0 shadow mt-2 rounded-3 p-0" style="width: 320px;">
+                                <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+                                    <span class="fw-bold small">Notifications</span>
+                                    @if ($unreadCount > 0)
+                                        <form method="POST" action="{{ route('notifications.read-all') }}">
+                                            @csrf
+                                            <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none small">Mark all read</button>
+                                        </form>
+                                    @endif
+                                </div>
+                                <div class="list-group list-group-flush">
+                                    @forelse ($latestNotifications as $note)
+                                        <a href="{{ route('notifications.read', $note->id) }}"
+                                           class="list-group-item list-group-item-action py-2 px-3 {{ is_null($note->read_at) ? 'bg-primary-subtle bg-opacity-25' : '' }}">
+                                            <div class="d-flex gap-2 align-items-start">
+                                                <i class="bi {{ $note->data['icon'] ?? 'bi-bell' }} text-primary mt-1"></i>
+                                                <div class="min-w-0">
+                                                    <div class="small fw-semibold text-truncate">{{ $note->data['message'] ?? 'Update' }}</div>
+                                                    <div class="text-muted" style="font-size: 0.72rem;">{{ $note->created_at->diffForHumans() }}</div>
+                                                </div>
+                                            </div>
+                                        </a>
+                                    @empty
+                                        <div class="p-3 text-center text-muted small">No notifications yet.</div>
+                                    @endforelse
+                                </div>
+                                <div class="border-top text-center py-2">
+                                    <a href="{{ route('notifications.index') }}" class="small text-decoration-none fw-semibold">View all notifications</a>
+                                </div>
+                            </div>
+                        </li>
+
+                        <!-- User Dropdown -->
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle text-white d-flex align-items-center gap-2 py-1" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 @if (auth()->user()->avatar_path)
